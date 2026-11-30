@@ -1,0 +1,33 @@
+{
+  "name": "chatgpt-edu",
+  "version": "0.2.0",
+  "description": "Use your ChatGPT Education (web/SSO) subscription in OMP via a zero-CLI plugin",
+  "private": true,
+  "type": "module",
+  "keywords": [
+    "omp",
+    "omp-extension",
+    "chatgpt",
+    "llm-provider"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "playwright": "^1.52.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.8.2"
+  },
+  "omp": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}
