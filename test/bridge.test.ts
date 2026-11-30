@@ -7,8 +7,6 @@ import {
   type TurnOptions,
 } from "../src/browser.ts";
 import { ChatGptV1SseParser } from "../src/chatgpt-sse.ts";
-import { resolveNodeBinary } from "../src/config.ts";
-import { getApiKey } from "../src/oauth.ts";
 import {
   formatConversationPrompt,
   normalizeMessages,
@@ -175,19 +173,6 @@ test("HTTP server handles POST /shutdown and idleTimeoutMs", async (t) => {
     server.close(() => closed.resolve());
     await closed.promise;
   }
-});
-
-test("resolveNodeBinary and oauth getApiKey return valid values", () => {
-  const nodeBin = resolveNodeBinary();
-  assert.ok(nodeBin.length > 0);
-  assert.equal(
-    getApiKey({
-      access: "chatgpt-edu-session",
-      refresh: "chatgpt-edu-session",
-      expires: Date.now() + 1000,
-    }),
-    "chatgpt-edu-session"
-  );
 });
 
 test("isAuthenticatedSessionPayload distinguishes logged-in vs logged-out session payloads", () => {

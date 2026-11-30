@@ -1,6 +1,6 @@
 # chatgpt-edu
 
-Use your ChatGPT Education (web-only / university SSO) subscription inside [OMP](https://github.com/can1357/oh-my-pi).
+Use ChatGPT Edu in [OMP (Oh My Pi)](https://github.com/can1357/oh-my-pi).
 
 ## Install
 

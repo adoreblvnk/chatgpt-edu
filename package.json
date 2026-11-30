@@ -1,7 +1,7 @@
 {
   "name": "chatgpt-edu",
   "version": "0.2.0",
-  "description": "Use your ChatGPT Education (web/SSO) subscription in OMP via a zero-CLI plugin",
+  "description": "Use ChatGPT Edu in OMP (Oh My Pi)",
   "private": true,
   "type": "module",
   "keywords": [
