@@ -20,12 +20,5 @@ declare module "@oh-my-pi/pi-coding-agent" {
         ctx: ExtensionContext
       ) => unknown
     ): void;
-    registerCommand(
-      name: string,
-      opts: {
-        description: string;
-        handler: (args: string, ctx: ExtensionContext) => Promise<void> | void;
-      }
-    ): void;
   }
 }

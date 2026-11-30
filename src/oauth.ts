@@ -68,13 +68,9 @@ export async function login(
   );
 
   await new Promise<void>((resolve, reject) => {
-    const child = spawn(
-      nodeBin,
-      [daemonPath, "login", "--profile", cfg.profileDir],
-      {
-        stdio: ["ignore", "pipe", "pipe"],
-      }
-    );
+    const child = spawn(nodeBin, [daemonPath, "login"], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
 
     let stderr = "";
     child.stdout?.on("data", (chunk) => {

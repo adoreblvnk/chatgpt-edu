@@ -10,19 +10,10 @@ export class ChatGptV1SseParser {
   private activePatchPath = "";
   private accumulated = "";
   private completed = false;
-  private sawEvents = false;
   private readonly handlers: ChatGptSseHandlers;
 
   constructor(handlers: ChatGptSseHandlers) {
     this.handlers = handlers;
-  }
-
-  hasReceivedEvents(): boolean {
-    return this.sawEvents;
-  }
-
-  getAccumulated(): string {
-    return this.accumulated;
   }
 
   pushChunk(rawChunk: string): void {
@@ -79,7 +70,6 @@ export class ChatGptV1SseParser {
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
       return;
     }
-    this.sawEvents = true;
 
     if ("error" in parsed && parsed.error) {
       this.completed = true;

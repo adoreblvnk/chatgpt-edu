@@ -15,8 +15,6 @@ export interface BridgeConfig {
   port: number;
   profileDir: string;
   headless: boolean;
-  tempChat: boolean;
-  strictModel: boolean;
   responseTimeoutMs: number;
   idleMinutes: number;
 }
@@ -48,12 +46,10 @@ export function defaultConfig(): BridgeConfig {
       process.env.CHATGPT_EDU_PROFILE ||
       path.join(os.homedir(), ".chatgpt-edu", "profile"),
     headless: process.env.CHATGPT_EDU_HEADLESS !== "0",
-    tempChat: process.env.CHATGPT_EDU_TEMP_CHAT !== "0",
-    strictModel: process.env.CHATGPT_EDU_STRICT_MODEL === "1",
     responseTimeoutMs: Number(
       process.env.CHATGPT_EDU_TIMEOUT_MS || String(5 * 60 * 1000)
     ),
-    idleMinutes: Number(process.env.CHATGPT_EDU_IDLE_MINUTES || "0"),
+    idleMinutes: Number(process.env.CHATGPT_EDU_IDLE_MINUTES || "30"),
   };
 }
 
@@ -66,17 +62,7 @@ export function resolveModelSpec(modelId: string | undefined): ModelSpec {
   if (normalized.includes("5.6") || normalized.includes("sol")) {
     return DEFAULT_MODELS[1];
   }
-  if (normalized.includes("6")) {
-    return DEFAULT_MODELS[0];
-  }
-
-  return {
-    id: modelId,
-    name: modelId,
-    pickerPatterns: [normalized],
-    contextWindow: 128000,
-    maxTokens: 16384,
-  };
+  return DEFAULT_MODELS[0];
 }
 
 export function resolveNodeBinary(): string {

@@ -1,18 +1,13 @@
 import crypto from "node:crypto";
 import http from "node:http";
 import { type ChatRunner } from "./browser.ts";
+import { resolveModelSpec } from "./config.ts";
 import {
-  DEFAULT_MODELS,
-  resolveModelSpec,
-  type ModelSpec,
-} from "./config.ts";
-import { ConversationTracker, type ChatMessage } from "./prompt.ts";
-import {
-  SSE_DONE,
-  formatChatCompletionChunk,
-  formatChatCompletionResponse,
-  formatModelsResponse,
-} from "./sse.ts";
+  formatConversationPrompt,
+  normalizeMessages,
+  type ChatMessage,
+} from "./prompt.ts";
+import { SSE_DONE, formatChatCompletionChunk } from "./sse.ts";
 
 interface ChatCompletionsBody {
   model?: string;
@@ -22,17 +17,12 @@ interface ChatCompletionsBody {
 
 export interface BridgeServerOptions {
   runner: ChatRunner;
-  models?: ModelSpec[];
-  forceFullPrompt?: boolean;
   idleTimeoutMs?: number;
   onShutdown?: () => void;
 }
 
 export function createBridgeServer(opts: BridgeServerOptions): http.Server {
-  const models = opts.models ?? DEFAULT_MODELS;
-  const tracker = new ConversationTracker();
   let idleTimer: NodeJS.Timeout | null = null;
-
   const clearIdleTimer = () => {
     if (idleTimer) {
       clearTimeout(idleTimer);
@@ -57,15 +47,6 @@ export function createBridgeServer(opts: BridgeServerOptions): http.Server {
   scheduleIdleShutdown();
 
   const server = http.createServer(async (req, res) => {
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.setHeader("Access-Control-Allow-Headers", "*");
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-
-    if (req.method === "OPTIONS") {
-      res.writeHead(204).end();
-      return;
-    }
-
     const url = new URL(
       req.url || "/",
       `http://${req.headers.host || "127.0.0.1"}`
@@ -91,22 +72,7 @@ export function createBridgeServer(opts: BridgeServerOptions): http.Server {
       return;
     }
 
-    if (
-      req.method === "GET" &&
-      (url.pathname === "/v1/models" || url.pathname === "/models")
-    ) {
-      res
-        .writeHead(200, { "Content-Type": "application/json" })
-        .end(formatModelsResponse(models));
-      return;
-    }
-
-    if (
-      req.method === "POST" &&
-      (url.pathname === "/v1/chat/completions" ||
-        url.pathname === "/chat/completions")
-    ) {
-      clearIdleTimer();
+    if (req.method === "POST" && url.pathname === "/v1/chat/completions") {
       const chunks: Buffer[] = [];
       for await (const chunk of req) {
         chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
@@ -133,11 +99,20 @@ export function createBridgeServer(opts: BridgeServerOptions): http.Server {
         return;
       }
 
+      if (body.stream === false) {
+        res
+          .writeHead(400, { "Content-Type": "application/json" })
+          .end(
+            JSON.stringify({
+              error: { message: "Only streaming responses are supported" },
+            })
+          );
+        return;
+      }
+
       const modelSpec = resolveModelSpec(body.model);
-      const prepared = tracker.prepare(modelSpec.id, body.messages, {
-        forceFullPrompt: opts.forceFullPrompt,
-      });
-      if (!prepared.prompt) {
+      const prompt = formatConversationPrompt(normalizeMessages(body.messages));
+      if (!prompt) {
         res
           .writeHead(400, { "Content-Type": "application/json" })
           .end(
@@ -148,9 +123,9 @@ export function createBridgeServer(opts: BridgeServerOptions): http.Server {
         return;
       }
 
+      clearIdleTimer();
       const completionId = `chatcmpl-${crypto.randomUUID().replace(/-/g, "")}`;
       const created = Math.floor(Date.now() / 1000);
-      const stream = Boolean(body.stream);
       const abortController = new AbortController();
 
       res.on("close", () => {
@@ -159,97 +134,58 @@ export function createBridgeServer(opts: BridgeServerOptions): http.Server {
         }
       });
 
-      if (stream) {
-        res.writeHead(200, {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-cache, no-transform",
-          Connection: "keep-alive",
-        });
-        res.write(
-          formatChatCompletionChunk({
-            id: completionId,
-            model: modelSpec.id,
-            created,
-            role: "assistant",
-          })
-        );
-
-        try {
-          const fullReply = await opts.runner.runTurn({
-            model: modelSpec,
-            prompt: prepared.prompt,
-            resetChat: prepared.resetChat,
-            signal: abortController.signal,
-            onDelta: (delta) => {
-              if (!res.writableEnded) {
-                res.write(
-                  formatChatCompletionChunk({
-                    id: completionId,
-                    model: modelSpec.id,
-                    created,
-                    content: delta,
-                  })
-                );
-              }
-            },
-          });
-
-          tracker.commit(modelSpec.id, prepared.normalized, fullReply);
-
-          if (!res.writableEnded) {
-            res.write(
-              formatChatCompletionChunk({
-                id: completionId,
-                model: modelSpec.id,
-                created,
-                finishReason: "stop",
-              })
-            );
-            res.write(SSE_DONE);
-            res.end();
-          }
-        } catch (err) {
-          tracker.reset();
-          const message = err instanceof Error ? err.message : String(err);
-          if (!res.writableEnded) {
-            res.write(
-              `data: ${JSON.stringify({ error: { message } })}\n\n`
-            );
-            res.write(SSE_DONE);
-            res.end();
-          }
-        } finally {
-          scheduleIdleShutdown();
-        }
-        return;
-      }
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+      });
+      res.write(
+        formatChatCompletionChunk({
+          id: completionId,
+          model: modelSpec.id,
+          created,
+          role: "assistant",
+        })
+      );
 
       try {
-        const fullReply = await opts.runner.runTurn({
+        await opts.runner.runTurn({
           model: modelSpec,
-          prompt: prepared.prompt,
-          resetChat: prepared.resetChat,
+          prompt,
           signal: abortController.signal,
-          onDelta: () => {},
+          onDelta: (delta) => {
+            if (!res.writableEnded) {
+              res.write(
+                formatChatCompletionChunk({
+                  id: completionId,
+                  model: modelSpec.id,
+                  created,
+                  content: delta,
+                })
+              );
+            }
+          },
         });
 
-        tracker.commit(modelSpec.id, prepared.normalized, fullReply);
-        res
-          .writeHead(200, { "Content-Type": "application/json" })
-          .end(
-            formatChatCompletionResponse({
+        if (!res.writableEnded) {
+          res.write(
+            formatChatCompletionChunk({
               id: completionId,
               model: modelSpec.id,
               created,
-              content: fullReply,
+              finishReason: "stop",
             })
           );
+          res.write(SSE_DONE);
+          res.end();
+        }
       } catch (err) {
-        tracker.reset();
         const message = err instanceof Error ? err.message : String(err);
-        res
-          .writeHead(502, { "Content-Type": "application/json" })
-          .end(JSON.stringify({ error: { message } }));
+        if (!res.writableEnded) {
+          res.write(`data: ${JSON.stringify({ error: { message } })}\n\n`);
+          res.write(SSE_DONE);
+          res.end();
+        }
       } finally {
         scheduleIdleShutdown();
       }

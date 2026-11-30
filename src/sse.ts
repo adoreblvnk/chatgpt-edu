@@ -1,5 +1,3 @@
-import type { ModelSpec } from "./config.ts";
-
 export interface StreamChunkOptions {
   id: string;
   model: string;
@@ -32,44 +30,3 @@ export function formatChatCompletionChunk(opts: StreamChunkOptions): string {
 }
 
 export const SSE_DONE = "data: [DONE]\n\n";
-
-export function formatChatCompletionResponse(opts: {
-  id: string;
-  model: string;
-  created: number;
-  content: string;
-}): string {
-  return JSON.stringify({
-    id: opts.id,
-    object: "chat.completion",
-    created: opts.created,
-    model: opts.model,
-    choices: [
-      {
-        index: 0,
-        message: {
-          role: "assistant",
-          content: opts.content,
-        },
-        finish_reason: "stop",
-      },
-    ],
-    usage: {
-      prompt_tokens: 0,
-      completion_tokens: 0,
-      total_tokens: 0,
-    },
-  });
-}
-
-export function formatModelsResponse(models: ModelSpec[]): string {
-  return JSON.stringify({
-    object: "list",
-    data: models.map((m) => ({
-      id: m.id,
-      object: "model",
-      created: 1735689600,
-      owned_by: "chatgpt-edu",
-    })),
-  });
-}

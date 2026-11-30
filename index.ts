@@ -25,7 +25,6 @@ const DAEMON_PATH = path.join(
   "daemon.ts"
 );
 const LOG_PATH = path.join(os.homedir(), ".chatgpt-edu", "serve.log");
-const IDLE_MINUTES = cfg.idleMinutes > 0 ? cfg.idleMinutes : 30;
 
 let startingPromise: Promise<void> | null = null;
 
@@ -90,23 +89,10 @@ async function ensureServer(): Promise<void> {
     const nodeBin = resolveNodeBinary();
 
     let exitCode: number | null = null;
-    const child = spawn(
-      nodeBin,
-      [
-        DAEMON_PATH,
-        "serve",
-        "--host",
-        cfg.host,
-        "--port",
-        String(cfg.port),
-        "--idle-minutes",
-        String(IDLE_MINUTES),
-      ],
-      {
-        detached: true,
-        stdio: ["ignore", logFd, logFd],
-      }
-    );
+    const child = spawn(nodeBin, [DAEMON_PATH, "serve"], {
+      detached: true,
+      stdio: ["ignore", logFd, logFd],
+    });
     child.on("exit", (code) => {
       exitCode = code ?? 1;
     });
@@ -177,24 +163,5 @@ export default function chatgptEduPlugin(pi: ExtensionAPI) {
       await ensureServer();
     }
     return event.payload;
-  });
-
-  pi.registerCommand("chatgpt-status", {
-    description: "Check the local chatgpt-edu background browser bridge status",
-    handler: async (_args, ctx) => {
-      try {
-        const res = await requestJson("GET", "/health", 800);
-        if (res.status === 200) {
-          ctx.ui.notify(`chatgpt-edu active on ${BASE_URL}: ${res.body}`, "info");
-          return;
-        }
-      } catch {
-        // Not running
-      }
-      ctx.ui.notify(
-        "chatgpt-edu bridge is idle/stopped (starts automatically on prompt).",
-        "info"
-      );
-    },
   });
 }

@@ -10,7 +10,6 @@ import { ChatGptV1SseParser } from "../src/chatgpt-sse.ts";
 import { resolveNodeBinary } from "../src/config.ts";
 import { getApiKey } from "../src/oauth.ts";
 import {
-  ConversationTracker,
   formatConversationPrompt,
   normalizeMessages,
 } from "../src/prompt.ts";
@@ -36,51 +35,6 @@ test("normalizeMessages extracts string and multi-part text blocks", () => {
   ]);
 });
 
-test("ConversationTracker continues matching chat prefix and resets on divergence", () => {
-  const tracker = new ConversationTracker();
-
-  const turn1 = tracker.prepare("gpt-6", [
-    { role: "system", content: "Answer briefly." },
-    { role: "user", content: "Hello" },
-  ]);
-  assert.equal(turn1.resetChat, true);
-  assert.match(turn1.prompt, /\[Instructions\]\nAnswer briefly\./);
-  assert.match(turn1.prompt, /\[User\]\nHello/);
-
-  tracker.commit("gpt-6", turn1.normalized, "Hi there!");
-
-  const turn2 = tracker.prepare("gpt-6", [
-    { role: "system", content: "Answer briefly." },
-    { role: "user", content: "Hello" },
-    { role: "assistant", content: "Hi there!" },
-    { role: "user", content: "How are you?" },
-  ]);
-  assert.equal(turn2.resetChat, false);
-  assert.equal(turn2.prompt, "How are you?");
-
-  const switched = tracker.prepare("gpt-5.6-sol", [
-    { role: "system", content: "Answer briefly." },
-    { role: "user", content: "Hello" },
-    { role: "assistant", content: "Hi there!" },
-    { role: "user", content: "How are you?" },
-  ]);
-  assert.equal(switched.resetChat, true);
-  assert.match(switched.prompt, /\[Assistant\]\nHi there!/);
-
-  const forcedFull = tracker.prepare(
-    "gpt-6",
-    [
-      { role: "system", content: "Answer briefly." },
-      { role: "user", content: "Hello" },
-      { role: "assistant", content: "Hi there!" },
-      { role: "user", content: "How are you?" },
-    ],
-    { forceFullPrompt: true }
-  );
-  assert.equal(forcedFull.resetChat, true);
-  assert.match(forcedFull.prompt, /\[Assistant\]\nHi there!/);
-});
-
 test("formatConversationPrompt returns single user message verbatim", () => {
   assert.equal(
     formatConversationPrompt([{ role: "user", text: "Explain SQLite WAL" }]),
@@ -88,7 +42,7 @@ test("formatConversationPrompt returns single user message verbatim", () => {
   );
 });
 
-test("HTTP server serves /v1/models and streams /v1/chat/completions", async () => {
+test("HTTP server streams /v1/chat/completions and rejects non-streaming requests", async () => {
   const calls: TurnOptions[] = [];
   const fakeRunner: ChatRunner = {
     isBusy: () => false,
@@ -111,14 +65,18 @@ test("HTTP server serves /v1/models and streams /v1/chat/completions", async () 
 
   try {
     const modelsRes = await fetch(`${baseUrl}/v1/models`);
-    assert.equal(modelsRes.status, 200);
-    const modelsJson = (await modelsRes.json()) as {
-      data: Array<{ id: string }>;
-    };
-    assert.deepEqual(
-      modelsJson.data.map((m) => m.id),
-      ["gpt-6", "gpt-5.6-sol"]
-    );
+    assert.equal(modelsRes.status, 404);
+
+    const nonStreamRes = await fetch(`${baseUrl}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "gpt-6",
+        stream: false,
+        messages: [{ role: "user", content: "Say hi" }],
+      }),
+    });
+    assert.equal(nonStreamRes.status, 400);
 
     const streamRes = await fetch(`${baseUrl}/v1/chat/completions`, {
       method: "POST",
@@ -126,7 +84,11 @@ test("HTTP server serves /v1/models and streams /v1/chat/completions", async () 
       body: JSON.stringify({
         model: "gpt-6",
         stream: true,
-        messages: [{ role: "user", content: "Say hi" }],
+        messages: [
+          { role: "user", content: "Say hi" },
+          { role: "assistant", content: "Hello world" },
+          { role: "user", content: "Again" },
+        ],
       }),
     });
     assert.equal(streamRes.status, 200);
@@ -135,29 +97,9 @@ test("HTTP server serves /v1/models and streams /v1/chat/completions", async () 
     assert.match(sseText, /"content":"world"/);
     assert.match(sseText, /"finish_reason":"stop"/);
     assert.match(sseText, /data: \[DONE\]/);
-
-    const jsonRes = await fetch(`${baseUrl}/v1/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "gpt-6",
-        stream: false,
-        messages: [
-          { role: "user", content: "Say hi" },
-          { role: "assistant", content: "Hello world" },
-          { role: "user", content: "Again" },
-        ],
-      }),
-    });
-    assert.equal(jsonRes.status, 200);
-    const jsonBody = (await jsonRes.json()) as {
-      choices: Array<{ message: { content: string } }>;
-    };
-    assert.equal(jsonBody.choices[0].message.content, "Hello world");
-    assert.equal(calls.length, 2);
-    assert.equal(calls[0].resetChat, true);
-    assert.equal(calls[1].resetChat, false);
-    assert.equal(calls[1].prompt, "Again");
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].prompt, /\[Assistant\]\nHello world/);
+    assert.match(calls[0].prompt, /\[User\]\nAgain/);
   } finally {
     const closed = Promise.withResolvers<void>();
     server.close(() => closed.resolve());

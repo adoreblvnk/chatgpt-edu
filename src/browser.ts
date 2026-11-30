@@ -15,7 +15,6 @@ import {
 export interface TurnOptions {
   model: ModelSpec;
   prompt: string;
-  resetChat: boolean;
   onDelta: (delta: string) => void;
   signal?: AbortSignal;
 }
@@ -354,7 +353,7 @@ export class ChatGPTWebDriver implements ChatRunner {
   }
 
   private async ensureTempChatState(): Promise<void> {
-    if (!this.page || !this.config.tempChat) return;
+    if (!this.page) return;
     const active = await this.page
       .locator(TEMP_CHAT_ACTIVE_BTN_SELECTOR)
       .first()
@@ -414,11 +413,6 @@ export class ChatGPTWebDriver implements ChatRunner {
       .then(() => true)
       .catch(() => false);
     if (!visible) {
-      if (this.config.strictModel) {
-        throw new Error(
-          `Model picker not visible; cannot verify model ${model.id}`
-        );
-      }
       return;
     }
 
@@ -450,11 +444,6 @@ export class ChatGPTWebDriver implements ChatRunner {
 
     await this.page.keyboard.press("Escape").catch(() => {});
     await delay(100);
-    if (this.config.strictModel) {
-      throw new Error(
-        `Model "${model.id}" was not found in the ChatGPT web UI model picker`
-      );
-    }
   }
 
   private async submitPrompt(composer: Locator, prompt: string): Promise<void> {
@@ -490,7 +479,7 @@ export class ChatGPTWebDriver implements ChatRunner {
     await this.init();
     if (!this.page) throw new Error("Browser page is not initialized");
 
-    if (opts.resetChat && this.hasActiveConversation) {
+    if (this.hasActiveConversation) {
       await this.navigateToNewChat();
     }
 
@@ -548,7 +537,7 @@ export class ChatGPTWebDriver implements ChatRunner {
       await this.submitPrompt(composer, opts.prompt);
       this.hasActiveConversation = true;
       console.log(
-        `[chatgpt-edu] turn model=${opts.model.id} reset=${opts.resetChat} chars=${opts.prompt.length} submitted_in=${Date.now() - submitStart}ms`
+        `[chatgpt-edu] turn model=${opts.model.id} chars=${opts.prompt.length} submitted_in=${Date.now() - submitStart}ms`
       );
       return await turnDone.promise;
     } finally {
