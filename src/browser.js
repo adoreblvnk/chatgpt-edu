@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { chromium } from "playwright";
+import { chromium } from "patchright";
 import { ChatGptV1SseParser } from "./chatgpt-sse.js";
 import { CHATGPT_URL, resolveNodeBinary, } from "./config.js";
 const COMPOSER_SELECTOR = 'div[role="textbox"][contenteditable="true"]:visible, #prompt-textarea:visible, div[contenteditable="true"][data-testid="prompt-textarea"]:visible, textarea[name="prompt-textarea"]:visible';
@@ -20,7 +20,7 @@ export async function ensureChromiumInstalled(onProgress) {
     }
     onProgress?.("Downloading Chromium browser for first-time login...");
     const require = createRequire(import.meta.url);
-    const cliJs = path.join(path.dirname(require.resolve("playwright/package.json")), "cli.js");
+    const cliJs = path.join(path.dirname(require.resolve("patchright/package.json")), "cli.js");
     const nodeBin = resolveNodeBinary();
     await new Promise((resolve, reject) => {
         const child = spawn(nodeBin, [cliJs, "install", "chromium"], {
@@ -31,7 +31,7 @@ export async function ensureChromiumInstalled(onProgress) {
             if (code === 0)
                 resolve();
             else
-                reject(new Error(`playwright install chromium failed (exit ${code})`));
+                reject(new Error(`patchright install chromium failed (exit ${code})`));
         });
     });
 }

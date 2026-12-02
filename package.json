@@ -17,12 +17,12 @@
   "scripts": {
     "test": "node --test test/*.test.js"
   },
-  "dependencies": {
-    "playwright": "^1.52.0"
-  },
   "omp": {
     "extensions": [
       "./index.js"
     ]
+  },
+  "dependencies": {
+    "patchright": "^1.64.3"
   }
 }

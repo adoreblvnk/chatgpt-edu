@@ -20,14 +20,14 @@ omp plugin upgrade chatgpt-edu
 
 In OMP, run `/login` and choose **ChatGPT Edu**.
 
-On first login, the plugin downloads Playwright Chromium if needed, opens
+On first login, the plugin downloads Patchright Chromium if needed, opens
 `https://chatgpt.com/`, and lets you sign in with your university SSO / MFA.
 Close the Chromium window once ChatGPT loads.
 
 If you have an existing ChatGPT profile but Chromium is unavailable, install it:
 
 ```sh
-npx --prefix ~/.omp/plugins playwright install chromium
+npx --prefix ~/.omp/plugins patchright install chromium
 ```
 
 ## Use
