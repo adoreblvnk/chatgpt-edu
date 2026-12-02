@@ -27,8 +27,7 @@ Close the Chromium window once ChatGPT loads.
 If you have an existing ChatGPT profile but Chromium is unavailable, install it:
 
 ```sh
-cd ~/.omp/plugins
-npx playwright install chromium
+npx --prefix ~/.omp/plugins playwright install chromium
 ```
 
 ## Use
