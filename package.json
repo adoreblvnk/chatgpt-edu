@@ -15,19 +15,14 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "playwright": "^1.52.0"
   },
-  "devDependencies": {
-    "@types/node": "^24.0.0",
-    "typescript": "^5.8.2"
-  },
   "omp": {
     "extensions": [
-      "./index.ts"
+      "./index.js"
     ]
   }
 }

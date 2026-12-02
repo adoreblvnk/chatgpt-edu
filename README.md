@@ -4,8 +4,7 @@ Use ChatGPT Edu in [OMP (Oh My Pi)](https://github.com/can1357/oh-my-pi).
 
 ## Install
 
-Requires Node.js `>=22.18` (for native TypeScript execution in the background
-browser worker).
+Requires Node.js `>=22.18`.
 
 ```sh
 omp plugin install https://github.com/adoreblvnk/chatgpt-edu
