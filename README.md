@@ -24,6 +24,13 @@ On first login, the plugin downloads Playwright Chromium if needed, opens
 `https://chatgpt.com/`, and lets you sign in with your university SSO / MFA.
 Close the Chromium window once ChatGPT loads.
 
+If you have an existing ChatGPT profile but Chromium is unavailable, install it:
+
+```sh
+cd ~/.omp/plugins
+npx playwright install chromium
+```
+
 ## Use
 
 Select `chatgpt-edu/gpt-6` or `chatgpt-edu/gpt-5.6-sol` in `/model`, or launch
